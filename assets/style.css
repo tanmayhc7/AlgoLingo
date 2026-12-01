@@ -2180,3 +2180,10 @@ a.gl:hover, a.gl:focus-visible { color: var(--accent); text-decoration-style: so
 .scene-tab.predicted::after { content: " \2713"; opacity: 0.6; font-weight: 700; }
 .scene-tab.predicted-ok::after { color: var(--ok, #1f9d63); opacity: 1; }
 .predict-again { margin-top: 10px; }
+
+/* Footer links to the other projects */
+.site-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 20px;
+  max-width: 1100px; margin: 48px auto 0; padding: 20px 16px 32px; border-top: 1px solid var(--line);
+  color: var(--muted); font-size: 13px; }
+.site-foot a { color: var(--ink, inherit); text-decoration: underline; text-underline-offset: 3px; }
+.site-foot a:hover { color: var(--accent, inherit); }

@@ -42,6 +42,14 @@
       tools.appendChild(pr);
       tools.appendChild(theme);
     }
+    if (!document.querySelector('.site-foot')) {
+      var f = document.createElement('footer');
+      f.className = 'site-foot';
+      f.innerHTML = '<span>More from the same workshop</span>' +
+        '<a href="https://tanmayhc7.github.io/bheja-frAI/" target="_blank" rel="noopener">bheja frAI</a>' +
+        '<a href="https://tanmayhc7.github.io/SystemDesign101/" target="_blank" rel="noopener">System Design 101</a>';
+      document.body.appendChild(f);
+    }
     if (BASE) {
       window.SITE_BASE = BASE;
       var pj = document.createElement('script');
