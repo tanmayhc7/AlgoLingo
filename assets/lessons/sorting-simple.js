@@ -4,21 +4,25 @@
 
   function bubble(T) {
     var n = T.n, a = function (i) { return T.v(i); };
-    T.frame(-1, -1, 'Eight bars, unsorted. Bubble sort repeatedly compares neighbours and swaps them if they are in the wrong order. Press play.', {});
+    T.frame(-1, -1, 'Eight bars, unsorted. Bubble sort repeatedly compares neighbours and swaps them if they are in the wrong order. A flag records whether a pass swapped anything. Press play.', {});
     for (var end = n - 1; end > 0; end--) {
       var swapped = false;
       for (var j = 0; j < end; j++) {
         T.cmps++;
         var wrong = a(j) > a(j + 1);
-        T.frame(4, 3, 'Compare ' + a(j) + ' and ' + a(j + 1) + (wrong ? ': the left one is bigger, so they swap.' : ': already in order, leave them.'), { cmp: [j, j + 1], ptr: { j: j, 'j+1': j + 1 }, sorted: T.range(end + 1, n - 1), vars: { end: end, j: j } });
+        T.frame(5, 4, 'Compare ' + a(j) + ' and ' + a(j + 1) + (wrong ? ': the left one is bigger, so they swap.' : ': already in order, leave them.'), { cmp: [j, j + 1], ptr: { j: j, 'j+1': j + 1 }, sorted: T.range(end + 1, n - 1), vars: { end: end, j: j, swapped: swapped } });
         if (wrong) {
           T.swap(j, j + 1); T.swaps++; swapped = true;
-          T.frame(5, 4, 'Swapped. The larger value has moved one step to the right.', { swp: [j, j + 1], ptr: { j: j }, sorted: T.range(end + 1, n - 1), vars: { end: end, j: j } });
+          T.frame(6, 5, 'Swapped. The larger value has moved one step to the right.', { swp: [j, j + 1], ptr: { j: j }, sorted: T.range(end + 1, n - 1), vars: { end: end, j: j, swapped: swapped } });
         }
       }
-      T.frame(2, 1, 'End of pass: the largest remaining value, ' + a(end) + ', has bubbled to position ' + end + ' and is now final.', { sorted: T.range(end, n - 1), vars: { end: end } });
+      if (!swapped) {
+        T.frame(9, 9, 'A whole pass made no swap, so every neighbour pair is in order: the list is sorted. Stop early instead of finishing the remaining passes.', { sorted: T.range(0, n - 1), vars: { end: end, swapped: swapped } });
+        break;
+      }
+      T.frame(8, 9, 'End of pass: the largest remaining value, ' + a(end) + ', has bubbled to position ' + end + ' and is now final. Something swapped, so go again.', { sorted: T.range(end, n - 1), vars: { end: end, swapped: swapped } });
     }
-    T.frame(-1, -1, 'Sorted. n = 8 needed ' + T.cmps + ' comparisons: always about n(n-1)/2, so O(n^2).', { sorted: T.range(0, n - 1) });
+    T.frame(-1, -1, 'Sorted. n = 8 needed ' + T.cmps + ' comparisons. Without the early exit it is always n(n-1)/2 = 28; with it, a list that is already sorted costs only n - 1 = 7. The worst case is still O(n^2).', { sorted: T.range(0, n - 1) });
   }
 
   function selection(T) {
@@ -73,8 +77,8 @@
       'Three sorts you can write in a few lines. All take O(n^2) time in the worst case, but they behave differently: bubble sort does many swaps, selection sort does very few, and insertion sort is fast when the data is nearly sorted. Interviews rarely ask you to write them, but they ask you to explain them, compare them, and say when each is the right tool. Watch the bars move: yellow is being compared, red is being swapped, green is finished.',
     scenes: [
       { id: 'bubble', title: 'Bubble sort', blurb: 'Compare neighbours and swap the wrong ones. After each pass the largest value has bubbled to the end.', trap: 'Forgetting that every pass shrinks the range by one (the last items are already sorted), and forgetting the early-exit flag: if a whole pass makes no swap, the list is sorted and you can stop. With the flag, sorted input costs O(n).', input: IN, run: bubble,
-        pyCode: ['def bubble_sort(a):', '    n = len(a)', '    for end in range(n - 1, 0, -1):', '        for j in range(end):', '            if a[j] > a[j + 1]:', '                a[j], a[j + 1] = a[j + 1], a[j]'],
-        cCode: ['void bubble_sort(int *a, int n) {', '    for (int end = n - 1; end > 0; end--) {', '        for (int j = 0; j < end; j++) {', '            if (a[j] > a[j + 1]) {', '                int t = a[j]; a[j] = a[j + 1]; a[j + 1] = t;', '            }', '        }', '    }', '}'],
+        pyCode: ['def bubble_sort(a):', '    n = len(a)', '    for end in range(n - 1, 0, -1):', '        swapped = False', '        for j in range(end):', '            if a[j] > a[j + 1]:', '                a[j], a[j + 1] = a[j + 1], a[j]', '                swapped = True', '        if not swapped:', '            break'],
+        cCode: ['void bubble_sort(int *a, int n) {', '    for (int end = n - 1; end > 0; end--) {', '        int swapped = 0;', '        for (int j = 0; j < end; j++) {', '            if (a[j] > a[j + 1]) {', '                int t = a[j]; a[j] = a[j + 1]; a[j + 1] = t;', '                swapped = 1;', '            }', '        }', '        if (!swapped) break;', '    }', '}'],
         predict: { q: 'After the first full pass of bubble sort, which value is guaranteed to be in its final position?', options: ['The smallest value, at the front', 'The largest value, at the end', 'The middle value'], answer: 1, why: 'Each comparison pushes the larger of the pair to the right, so the maximum is carried all the way to the last position.' } },
       { id: 'selection', title: 'Selection sort', blurb: 'Find the minimum of the unsorted part and swap it to the front. Few swaps, many comparisons.', trap: 'Assuming it is adaptive: selection sort does the same n(n-1)/2 comparisons even on sorted input. It is also not stable: swapping a distant minimum can jump over an equal value and reorder equal keys.', input: IN, run: selection,
         pyCode: ['def selection_sort(a):', '    for i in range(len(a)):', '        m = i', '        for j in range(i + 1, len(a)):', '            if a[j] < a[m]:', '                m = j', '        a[i], a[m] = a[m], a[i]'],

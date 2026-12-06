@@ -103,10 +103,14 @@
     }
     lset(VISITED, JSON.stringify(visited));
 
-    Object.keys(f.quizzes || {}).forEach(function (n) {
-      var q = f.quizzes[n];
+    var quizNums = Object.keys(f.quizzes || {});
+    if (replace) chapters().forEach(function (c, i) { if (quizNums.indexOf(String(i + 1)) < 0) quizNums.push(String(i + 1)); });
+    var quizKept = {};
+    quizNums.forEach(function (n) {
+      var q = (f.quizzes || {})[n];
       var have = !!ls('dsav-qdone-' + n);
       if (flag(q)) {
+        quizKept[n] = true;
         if (!have) { lset('dsav-qdone-' + n, 'file'); changes++; }
         /* a file can say "5 of 6 right" without the answers: rebuild a plain record so the quiz page agrees */
         if (isObj(q) && typeof q.total === 'number' && typeof q.correct === 'number' && !ls('dsav-quiz-' + n)) {
@@ -117,25 +121,43 @@
         }
         var d = edate(q);
         if (d && (replace || !dates['quiz-' + n])) dates['quiz-' + n] = d;
-      } else if (replace && have) {
+      } else if (replace) {
+        /* the answers go too, otherwise the quiz page would mark the chapter done again */
+        if (have) changes++;
         ldel('dsav-qdone-' + n);
-        changes++;
+        ldel('dsav-qmeta-' + n);
+        ldel('dsav-quiz-' + n);
       }
     });
+    if (replace) {
+      Object.keys(dates).forEach(function (k) {
+        var m = /^quiz-(\d+)$/.exec(k);
+        if (m ? !quizKept[m[1]] : !wanted[k]) delete dates[k];
+      });
+    }
     lset(DATES, JSON.stringify(dates));
 
     /* predict-question answers: "<lesson>/<scene>": { choice, correct } */
-    if (isObj(f.predictions)) {
+    if (isObj(f.predictions) || replace) {
       var pr = replace ? {} : (lj('dsav-predict', {}) || {});
-      Object.keys(f.predictions).forEach(function (k) {
-        var r = f.predictions[k];
+      var fp = isObj(f.predictions) ? f.predictions : {};
+      var oldPr = lj('dsav-predict', {}) || {};
+      if (replace) changes += Object.keys(oldPr).filter(function (k) { return !fp[k]; }).length;
+      Object.keys(fp).forEach(function (k) {
+        var r = fp[k];
         if (!isObj(r) || typeof r.choice !== 'number') return;
-        if (!pr[k]) changes++;
+        if (!oldPr[k]) changes++;
         if (replace || !pr[k]) pr[k] = { choice: r.choice, correct: r.correct === true };
       });
       lset('dsav-predict', JSON.stringify(pr));
     }
 
+    if (replace) {
+      chapters().forEach(function (c, i) {
+        var n = String(i + 1);
+        if (!(isObj(f.notes) && typeof f.notes[n] === 'string' && f.notes[n]) && ls('dsav-notes-' + n)) { ldel('dsav-notes-' + n); changes++; }
+      });
+    }
     Object.keys(f.notes || {}).forEach(function (n) {
       if (typeof f.notes[n] === 'string' && f.notes[n] && (replace || !ls('dsav-notes-' + n))) {
         if (ls('dsav-notes-' + n) !== f.notes[n]) { lset('dsav-notes-' + n, f.notes[n]); changes++; }
