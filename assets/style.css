@@ -2187,3 +2187,8 @@ a.gl:hover, a.gl:focus-visible { color: var(--accent); text-decoration-style: so
   color: var(--muted); font-size: 13px; }
 .site-foot a { color: var(--ink, inherit); text-decoration: underline; text-underline-offset: 3px; }
 .site-foot a:hover { color: var(--accent, inherit); }
+
+/* quiz: result remembered from an earlier visit */
+.q-prev { margin: 0 0 10px; font-size: 13px; font-weight: 600; }
+.q-prev.ok { color: var(--good); }
+.q-prev.no { color: var(--muted); }

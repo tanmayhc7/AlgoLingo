@@ -203,6 +203,7 @@ def _check(code, tests_json):
       b.onclick = function () {
         [].forEach.call(list.children, function (x) {
           x.disabled = true;
+          x.classList.remove('right', 'wrong');
         });
         var ok = n === q.answer;
         b.classList.add(ok ? 'right' : 'wrong');
@@ -215,6 +216,12 @@ def _check(code, tests_json):
     });
     card.appendChild(list);
     card.appendChild(out);
+    /* answered right on an earlier visit: show it again (the wrong choice itself is not stored) */
+    if (done[i] === true) {
+      list.children[q.answer].classList.add('right');
+      out.className = 'q-out show good';
+      out.innerHTML = '<strong>Correct. </strong>' + q.why;
+    }
   }
 
   function code(q, i, card) {
@@ -324,6 +331,12 @@ def _check(code, tests_json):
       var card = h('section', { class: 'card q', 'aria-labelledby': 'q' + i });
       card.appendChild(h('div', { class: 'q-head' }, [h('span', { class: 'q-num', text: String(i + 1) }), h('span', { class: 'q-kind k-' + q.type, text: KIND[q.type] })]));
       card.appendChild(h('p', { class: 'q-text', id: 'q' + i, html: q.q }));
+      if (typeof done[i] === 'boolean') {
+        card.appendChild(h('p', {
+          class: 'q-prev ' + (done[i] ? 'ok' : 'no'),
+          text: done[i] ? 'You got this right last time. You can answer again.' : 'Not right yet last time. Try again.'
+        }));
+      }
       (q.type === 'mcq' ? mcq : code)(q, i, card);
       root.appendChild(card);
     });
