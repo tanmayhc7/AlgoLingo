@@ -4,6 +4,11 @@ name: Build Mac app (DMG)
 # attached to it), push a tag like app-v1.0.0 (creates the release), or push to the mac-app branch while developing.
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional: create a GitHub release with this tag (e.g. app-v1.0.0) and attach the DMG'
+        required: false
+        default: ''
   push:
     branches: [mac-app]
     tags: ['app-v*']
@@ -48,6 +53,16 @@ jobs:
         run: |
           gh release create "${GITHUB_REF_NAME}" desktop/dist/*.dmg \
             --title "AlgoLingo for Mac ${GITHUB_REF_NAME#app-v}" \
+            --notes-file desktop/RELEASE_NOTES.md
+      - name: Publish release (manual run)
+        if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release create "$TAG" desktop/dist/*.dmg \
+            --target "${GITHUB_SHA}" \
+            --title "AlgoLingo for Mac ${TAG#app-v}" \
             --notes-file desktop/RELEASE_NOTES.md
       - name: Attach DMG to the release
         if: github.event_name == 'release'
