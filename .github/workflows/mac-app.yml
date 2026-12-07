@@ -1,12 +1,14 @@
 name: Build Mac app (DMG)
 
-# Builds the offline AlgoLingo app on a macOS runner. Run it from the Actions tab, push a tag like app-v1.0.0 to
-# also publish the DMG as a release, or push to the mac-app branch while the app is being developed.
+# Builds the offline AlgoLingo app on a macOS runner. Run it from the Actions tab, publish a GitHub release (the DMG is
+# attached to it), push a tag like app-v1.0.0 (creates the release), or push to the mac-app branch while developing.
 on:
   workflow_dispatch:
   push:
     branches: [mac-app]
     tags: ['app-v*']
+  release:
+    types: [published]
 
 permissions:
   contents: write
@@ -39,7 +41,7 @@ jobs:
           name: AlgoLingo-dmg
           path: desktop/dist/*.dmg
           if-no-files-found: error
-      - name: Publish release
+      - name: Publish release (tag push)
         if: startsWith(github.ref, 'refs/tags/app-v')
         env:
           GH_TOKEN: ${{ github.token }}
@@ -47,3 +49,8 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" desktop/dist/*.dmg \
             --title "AlgoLingo for Mac ${GITHUB_REF_NAME#app-v}" \
             --notes-file desktop/RELEASE_NOTES.md
+      - name: Attach DMG to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" desktop/dist/*.dmg --clobber
