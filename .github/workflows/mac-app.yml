@@ -1,0 +1,46 @@
+name: Build Mac app (DMG)
+
+# Builds the offline AlgoLingo app on a macOS runner. Run it from the Actions tab, push a tag like app-v1.0.0 to
+# also publish the DMG as a release, or push to the mac-app branch while the app is being developed.
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac-app]
+    tags: ['app-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  dmg:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Install
+        working-directory: desktop
+        run: npm ci
+      - name: Build universal DMG (Apple Silicon and Intel)
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run dist
+      - name: Check the DMG
+        working-directory: desktop
+        run: |
+          ls -lh dist
+          hdiutil verify dist/*.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AlgoLingo-dmg
+          path: desktop/dist/*.dmg
+          if-no-files-found: error
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/app-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" desktop/dist/*.dmg --title "AlgoLingo for Mac ${GITHUB_REF_NAME#app-v}" --notes "Offline Mac app. Open the DMG and drag AlgoLingo to Applications. First launch: right-click the app, choose Open (the app is not notarised)."
