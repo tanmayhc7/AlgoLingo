@@ -1,0 +1,42 @@
+{
+  "name": "algolingo-desktop",
+  "productName": "AlgoLingo",
+  "version": "1.0.0",
+  "description": "AlgoLingo as an offline Mac app: the same lessons, quizzes and progress file, no browser.",
+  "main": "main.js",
+  "author": "tanmayhc7",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "scripts": {
+    "prepare-site": "node scripts/prepare-site.js",
+    "start": "npm run prepare-site && electron .",
+    "dist": "npm run prepare-site && electron-builder --mac dmg --universal --publish never"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@fontsource/familjen-grotesk": "5.2.8",
+    "@fontsource/spline-sans-mono": "5.2.8",
+    "electron": "45.6.1",
+    "electron-builder": "^26.0.0",
+    "playwright": "^1.50.0",
+    "pyodide": "0.26.4"
+  },
+  "build": {
+    "appId": "io.github.tanmayhc7.algolingo",
+    "productName": "AlgoLingo",
+    "copyright": "AGPL-3.0, tanmayhc7",
+    "files": ["main.js", "preload.js", "find.html", "find-preload.js", "site/**/*", "package.json"],
+    "asar": true,
+    "electronLanguages": ["en", "en-US"],
+    "mac": {
+      "category": "public.app-category.education",
+      "icon": "build/icon.png",
+      "target": [{ "target": "dmg", "arch": ["universal"] }],
+      "identity": "-"
+    },
+    "dmg": {
+      "title": "AlgoLingo ${version}",
+      "artifactName": "AlgoLingo-${version}-universal.dmg"
+    }
+  }
+}
