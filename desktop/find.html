@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Find</title>
+<style>
+  :root { color-scheme: light dark; --bg: #ffffff; --ink: #14152b; --line: #c9cce0; --muted: #5d6280; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #141829; --ink: #eceffa; --line: #262c47; --muted: #8c95b3; } }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { font: 13px system-ui, -apple-system, sans-serif; color: var(--ink); }
+  #bar { box-sizing: border-box; height: 100%; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); }
+  input { flex: 1; min-width: 0; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
+  #count { min-width: 60px; text-align: center; color: var(--muted); }
+  button { border: 1px solid var(--line); background: transparent; color: inherit; border-radius: 6px; padding: 3px 8px; cursor: pointer; font: inherit; }
+  button:hover { background: rgba(127, 127, 127, .15); }
+</style>
+<div id="bar" role="search">
+  <input id="q" type="search" placeholder="Find in page" aria-label="Find in page" autofocus>
+  <span id="count" aria-live="polite"></span>
+  <button id="prev" title="Previous match (Shift+Enter)" aria-label="Previous match">&uarr;</button>
+  <button id="next" title="Next match (Enter)" aria-label="Next match">&darr;</button>
+  <button id="close" title="Close (Esc)" aria-label="Close">&times;</button>
+</div>
+<script>
+  var q = document.getElementById('q'), count = document.getElementById('count');
+  function run(forward, next) { if (q.value) findApi.run(q.value, forward, next); else { findApi.clear(); count.textContent = ''; } }
+  q.addEventListener('input', function () { run(true, false); });
+  q.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); findApi.close(); }
+    else if (e.key === 'Enter') { e.preventDefault(); run(!e.shiftKey, true); }
+  });
+  document.getElementById('prev').onclick = function () { run(false, true); q.focus(); };
+  document.getElementById('next').onclick = function () { run(true, true); q.focus(); };
+  document.getElementById('close').onclick = function () { findApi.close(); };
+  findApi.onResult(function (r) { count.textContent = r.matches ? r.active + ' / ' + r.matches : 'No matches'; });
+  findApi.onFocus(function () { q.focus(); q.select(); if (q.value) run(true, false); });
+</script>

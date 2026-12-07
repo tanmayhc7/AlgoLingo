@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, Menu, protocol, session, shell, dialog, screen } = require('electron');
+const { app, BrowserWindow, WebContentsView, Menu, protocol, session, shell, dialog, screen, ipcMain } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -68,10 +68,12 @@ function createWindow() {
   });
   win.once('ready-to-show', function () { win.show(); });
   win.on('close', saveState);
-  win.on('closed', function () { win = null; });
+  win.on('closed', function () { win = null; findView = null; findOpen = false; });
   win.webContents.setWindowOpenHandler(function (d) { if (!isApp(d.url)) openOutside(d.url); else win.loadURL(d.url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', function (e, u) { if (!isApp(u)) { e.preventDefault(); openOutside(u); } });
   win.webContents.on('page-title-updated', function (e, t) { e.preventDefault(); win.setTitle(t && t !== 'AlgoLingo' ? t + ' - AlgoLingo' : 'AlgoLingo'); });
+  wireFind(win.webContents);
+  wireContextMenu(win.webContents);
   win.loadURL(HOST + '/index.html');
 }
 
@@ -79,20 +81,71 @@ function createWindow() {
 function wireDownloads(ses) {
   ses.on('will-download', function (e, item) {
     var name = item.getFilename() || 'algolingo_progress.json';
-    if (process.env.ALGOLINGO_TEST_SAVEDIR) { /* automated tests only: skip the dialogs */
-      item.setSavePath(path.join(process.env.ALGOLINGO_TEST_SAVEDIR, name));
-      return;
-    }
-    item.setSaveDialogOptions({ title: 'Save progress file', defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'JSON', extensions: ['json'] }] });
+    var target = dialog.showSaveDialogSync(win || undefined, {
+      title: 'Save progress file', defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'JSON', extensions: ['json'] }]
+    });
+    if (!target) { item.cancel(); return; } /* the person pressed Cancel */
+    item.setSavePath(target);
     item.once('done', function (ev, state) {
       if (state === 'completed') {
-        var p = item.getSavePath();
-        dialog.showMessageBox(win || undefined, { type: 'info', message: 'Progress saved', detail: p, buttons: ['OK', 'Show in Finder'], defaultId: 0 })
-          .then(function (r) { if (r.response === 1) shell.showItemInFolder(p); });
+        dialog.showMessageBox(win || undefined, { type: 'info', message: 'Progress saved', detail: target, buttons: ['OK', 'Show in Finder'], defaultId: 0 })
+          .then(function (r) { if (r.response === 1) shell.showItemInFolder(target); });
       } else if (state === 'interrupted') {
         dialog.showErrorBox('Could not save the progress file', 'Try again and pick a different folder.');
       }
     });
+  });
+}
+
+/* Find in page (Cmd+F): the bar is a small separate view on top of the page, so the search never finds the bar's own text */
+var findView = null, findOpen = false, lastFind = '';
+function findStep(forward) { if (!findOpen || !lastFind) return openFind(); win.webContents.findInPage(lastFind, { forward: forward, findNext: true }); }
+function placeFind() {
+  if (!findView || !win) return;
+  var b = win.getContentBounds();
+  findView.setBounds({ x: Math.max(0, b.width - 372), y: 10, width: 360, height: 42 });
+}
+function openFind() {
+  if (!win) return;
+  if (!findView) {
+    findView = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'find-preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
+    findView.setBackgroundColor('#00000000');
+    findView.webContents.loadFile(path.join(__dirname, 'find.html'));
+  }
+  if (!findOpen) { win.contentView.addChildView(findView); findOpen = true; }
+  placeFind();
+  findView.webContents.focus();
+  findView.webContents.send('find:focus');
+}
+function closeFind() {
+  if (!win || !findOpen) return;
+  win.contentView.removeChildView(findView);
+  findOpen = false;
+  win.webContents.stopFindInPage('clearSelection');
+  win.webContents.focus();
+}
+function wireFind(wc) {
+  ipcMain.on('find:run', function (e, text, forward, next) {
+    if (findView && e.sender === findView.webContents && text) { lastFind = text; wc.findInPage(text, { forward: forward, findNext: next }); }
+  });
+  ipcMain.on('find:clear', function () { wc.stopFindInPage('clearSelection'); });
+  ipcMain.on('find:close', closeFind);
+  wc.on('found-in-page', function (e, r) { if (findView) findView.webContents.send('find:result', { matches: r.matches, active: r.activeMatchOrdinal }); });
+  wc.on('did-start-navigation', function (d) { if (d.isMainFrame && !d.isSameDocument) closeFind(); });
+  win.on('resize', placeFind);
+}
+
+/* right-click menu: copy, paste and friends */
+function wireContextMenu(wc) {
+  wc.on('context-menu', function (e, p) {
+    var t = [];
+    if (p.isEditable) t.push({ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' });
+    else {
+      if (p.selectionText) t.push({ role: 'copy' });
+      if (p.linkURL && /^https?:/i.test(p.linkURL)) t.push({ label: 'Open link in browser', click: function () { shell.openExternal(p.linkURL); } });
+      t.push({ role: 'selectAll' });
+    }
+    Menu.buildFromTemplate(t).popup({ window: win });
   });
 }
 
@@ -101,11 +154,14 @@ function buildMenu() {
   var mac = process.platform === 'darwin';
   var tpl = [
     mac ? { label: 'AlgoLingo', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] } : { label: 'File', submenu: [{ role: 'quit' }] },
-    { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
+    { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }, { type: 'separator' },
+      { label: 'Find in Page', accelerator: 'CmdOrCtrl+F', click: openFind },
+      { label: 'Find Next', accelerator: 'CmdOrCtrl+G', click: function () { findStep(true); } },
+      { label: 'Find Previous', accelerator: 'CmdOrCtrl+Shift+G', click: function () { findStep(false); } }] },
     { label: 'Go', submenu: [
       { label: 'Home', accelerator: 'CmdOrCtrl+Shift+H', click: go('/index.html') },
       { label: 'Progress (save or load a file)', accelerator: 'CmdOrCtrl+Shift+P', click: go('/progress.html') },
-      { label: 'Glossary', accelerator: 'CmdOrCtrl+Shift+G', click: go('/glossary.html') },
+      { label: 'Glossary', accelerator: 'CmdOrCtrl+Shift+K', click: go('/glossary.html') },
       { label: 'LeetCode', accelerator: 'CmdOrCtrl+Shift+L', click: go('/leetcode/index.html') },
       { type: 'separator' },
       { label: 'Back', accelerator: 'CmdOrCtrl+[', click: function () { if (win && win.webContents.navigationHistory.canGoBack()) win.webContents.navigationHistory.goBack(); } },
@@ -129,6 +185,9 @@ if (!app.requestSingleInstanceLock()) { app.quit(); } else {
       else cb({ cancel: true });
     });
     wireDownloads(ses);
+    /* progress is kept in localStorage, which Chromium writes lazily: flush it so a force-quit loses nothing */
+    setInterval(function () { ses.flushStorageData(); }, 2000);
+    app.on('before-quit', function () { ses.flushStorageData(); });
     buildMenu();
     createWindow();
     app.on('activate', function () { if (!BrowserWindow.getAllWindows().length) createWindow(); });

@@ -25,8 +25,9 @@
     "appId": "io.github.tanmayhc7.algolingo",
     "productName": "AlgoLingo",
     "copyright": "AGPL-3.0, tanmayhc7",
-    "files": ["main.js", "preload.js", "site/**/*", "package.json"],
+    "files": ["main.js", "preload.js", "find.html", "find-preload.js", "site/**/*", "package.json"],
     "asar": true,
+    "electronLanguages": ["en", "en-US"],
     "mac": {
       "category": "public.app-category.education",
       "icon": "build/icon.png",

@@ -14,4 +14,6 @@ Same as the website. Progress lives inside the app (it survives restarts and upd
 The DMG is built by the `Build Mac app (DMG)` workflow on a macOS runner. Locally on a Mac: `cd desktop && npm ci && npm run dist` (the DMG appears in `desktop/dist`). `npm start` runs it without packaging. `node test/functional.js` drives the app with Playwright (needs a display).
 
 ## How it works
+`Edit > Find in Page` (Cmd+F) searches the open page. Glossary is Cmd+Shift+K.
+
 `main.js` serves the site from `app://algolingo/` (so `fetch` and localStorage behave exactly as on the web), blocks the Google Fonts and CDN requests in favour of the bundled copies, opens outside links in the default browser, and turns the progress download into a Save dialog. `scripts/prepare-site.js` copies the website unchanged into `site/` at build time.
